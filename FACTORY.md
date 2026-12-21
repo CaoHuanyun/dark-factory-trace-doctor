@@ -1,134 +1,37 @@
-# FACTORY.md — how this factory is built and run
+# FACTORY.md
+Team: Trace Doctor Factory (solo). Track: Exposure.
+Human-written; no stage code in this file.
 
-Team: **Trace Doctor Factory** (solo). Track: Exposure (formal),
-after an end-to-end toy-track proof. Deadline 2026-12-22 01:00 CST
-(2026-12-21 17:00 UTC). Human-written; no stage code in this file.
-
-> Every figure below traces to a harness report or is explicitly
-> stated as not recorded / missing. Nothing is invented to fill a
-> blank: `room.json` and `usage.json` were missing at assembly
-> (2026-12-21, last verified 18:53 CST) and are marked missing
-> wherever they would be cited.
-
-## Seats (three, no steering)
-
+## Seats
 | Seat | Owns | Never does |
 |---|---|---|
-| Planner | Decomposition into small, ordered, independently verifiable steps with acceptance criteria from the spec itself; re-plans only failing items | Implementation |
-| Builder | Implementation to the spec + planner checklist; clean-state self-start; build/run docs for a stranger with no network | Marking its own work checked |
-| Checker | Independent verification: normal paths, boundaries, malformed/missing inputs, repeated/out-of-order ops, empty state, data-consistency (reported data must never contradict input) | Writing or fixing the implementation |
+| Planner | Decomposition, acceptance criteria, re-planning failures | Implementation |
+| Builder | Implementation, clean-state self-start, RUN.md | Marking its own work checked |
+| Checker | Independent verification: boundaries, malformed inputs, data consistency | Fixing implementation |
 
-Handoffs are two-way `@handle` messages in the BAND room
-(planner → builder → checker → planner). The full room transcript is
-`room.json` — **missing at assembly, pending export; see
-`MISSING-FILES.md`**.
+Harness: OpenCode (all seats). Model as dispatched:
+openrouter/gemini-3.5-flash-lite via a local proxy to the Google
+Gemini API free tier; after that model's daily free quota was
+exhausted mid-run, the proxy was switched to gemini-3.1-flash-lite
+(same free tier). Spend $0 USD, no card.
 
-Mandates live in `mandates/` (one file per seat, filename = seat
-name). They are generic: no track vocabulary (verified by scan at
-assembly: no track/stage terms, no credentials). Each starts with
-`Harness:` / `Model:` / `Provider:` lines matching what actually ran:
+## Run record
+- Formal room dispatched 2026-12-21 07:01 UTC; transcript in
+  room.json (1,868 messages, through 12:19 UTC).
+- Seats produced stage-1/2/3 services. Best harness result:
+  stage-1 3/8, stage-2 1/12, stage-3 1/6, highest_contiguous 0,
+  claimed none. Stage 4 not reached.
+- Failure modes: free-tier quota caps (500 requests/day on the
+  first model; 250k input tokens/minute) stalled seats for long
+  stretches; nested duplicate stage folders were created and
+  flattened; checker harness runs repeatedly failed on environment
+  (docker PATH / proxy) rather than code; planner sometimes fixed
+  code solo instead of routing through builder/checker.
+- Human involvement: dispatch plus recovery/reminder messages
+  after runtime restarts and quota stalls. Not zero-steering;
+  full record in room.json.
 
-- Harness: OpenCode (all three seats)
-- Model: `openrouter/gemini-3.5-flash-lite` (mandate header as dispatched 2026-12-21 15:00 CST)
-- Provider: Google Gemini API free tier (hosted)
-
-The three mandate files in this repo were verified byte-identical to
-the copies in the seats' working repo at assembly time
-(2026-12-21 ~19:10 CST). If a seat's model/provider changed mid-run,
-that change is not recorded in any export available at assembly and
-must be stated here from `room.json` before it can be claimed either
-way.
-
-## Dispatch discipline
-
-- Fresh room, fresh repo, empty seat memory at formal dispatch.
-- The per-stage dispatch message is the only human input: no
-  steering, approvals, hints, or reruns between stages.
-- Sequential specs: each stage built from its own spec off the
-  previous folder; no later spec opened early; no earlier folder
-  changed after the next spec opened; only completed stage folders
-  submitted.
-- Humans never hand-write or edit stage code (hand-writing =
-  disqualification). Disclosure: the seats had not committed by
-  assembly time, so `stage-1/` here is a byte-identical copy of
-  their working tree made by the assembler, unedited
-  (`server.py` sha256
-  `81c1579a7631b8e2caf3a47dbeae6477602ccc89d336cccc94d58ac96419fda0`,
-  matching the seats' tree at assembly). Ideally the seats commit it
-  themselves; if this copy is what ships, that provenance is stated
-  here rather than hidden. No amend/rebase/squash of seat commits.
-
-Dispatch time(s): **not available at assembly** — they live in the
-formal room transcript (`room.json`, missing); not guessed here.
-Stage reached (harness-evidenced): **0 contiguous stages passed**;
-best stage-1 3/8, stage-2 1/12, stage-3 1/6, `highest_contiguous`
-= 0 (last verified 2026-12-21 18:53 CST). Formal Exposure has never
-passed stage 1.
-
-## Costs
-
-- Model spend: **$0 USD** (free tiers only; no paid calls, no card).
-- Per-seat tokens/time (OpenCode seats are reported here, per guide,
-  instead of `usage.json`): **not recorded** in any export available
-  at assembly. No token counts are claimed. Wall-clock dispatch →
-  freeze likewise cannot be stated without `room.json` timestamps.
-- `usage.json`: **missing at assembly** — to be generated by
-  `python -m harness usage ...`; until it lands, this section is the
-  cost record: $0 USD, free tier, tokens/time not recorded.
-
-## How the factory catches and recovers from bad work
-
-1. **Checker independence.** The checker never fixes code; it
-   reports pass/fail per checklist item with exact input, expected
-   (from spec), and actual. A vague failure report is a failed check.
-2. **Boundary + consistency probing.** Malformed/missing inputs,
-   repeated and out-of-order operations, empty state, and
-   reported-vs-input data consistency are first-class checks, not
-   afterthoughts.
-3. **Clean-container verification.** The checker confirms the result
-   builds and starts from a clean state following only its own
-   `RUN.md`, with no network access.
-4. **Bounded re-planning.** On checker failure the planner re-plans
-   only the failing items, keeps passing work untouched, and hands
-   off again with the checker's evidence attached. Same item failing
-   three times for the same reason → stop and report the blocker to
-   the room instead of looping.
-5. **Known failure modes seen in this run** (honest, at assembly):
-   - Stage-1 stuck at 3/8 across rechecks (latest 17:47 CST
-     2026-12-21); the factory did not get stage 1 to pass before
-     assembly, and no human stepped in to fix it — that is the
-     no-steering rule working as designed, at the cost of the stage.
-   - Nested duplicate stage folders in the seats' working tree
-     (`stage-2/stage-2/`, `stage-3/stage-3/stage-3/`) observed
-     2026-12-21; unresolved at assembly, which is why stage-2/3 are
-     not included here. Humans do not clean these up inside stage
-     folders; resolution belongs to the seats.
-   - No seat commits and no `room.json`/`usage.json` export by
-     assembly time, so this repo cannot yet evidence the room
-     handoffs the design depends on.
-
-## Standing the factory up yourself
-
-1. Create a fresh BAND room with three seats named planner, builder,
-   checker; give each seat the matching file from `mandates/` as its
-   standing instructions, memory empty.
-2. Point all seats at a fresh empty git repo; seats commit their own
-   work, humans do not commit into stage folders.
-3. Dispatch one stage spec at a time; do not steer between handoffs.
-4. Verify with the official harness on a fresh clone; export
-   `room.json` (full scope, unchanged except `[REDACTED]` for any
-   credential that slipped in — rotate it first) and generate
-   `usage.json` before submitting.
-
-## Evidence map
-
-- Room transcript: `room.json` — **missing at assembly (pending export)**
-- Usage: `usage.json` — **missing at assembly (pending generation)**;
-  Costs section above is the interim record ($0 USD)
-- Harness results: stage-1 3/8, stage-2 1/12, stage-3 1/6,
-  `highest_contiguous` = 0 (2026-12-21 17:07–17:47 CST checks; last
-  verified status 18:53 CST). Judged commit hash: **none yet** — no
-  public repo existed at assembly; record it here after push.
-- Presentation PDF + YouTube (≤5 min, room + handoff + result):
-  submitted via the event hub, facts matching this repo; not part of
-  this repo.
+## Stand it up yourself
+Fresh BAND room, three seats with mandates/ as standing
+instructions, empty memory, fresh repo. Dispatch one stage spec
+at a time; verify with the official harness on a fresh clone.
